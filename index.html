@@ -1,0 +1,2212 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ระบบจำลองพลังงานศักย์โน้มถ่วงและพลังงานกล (ลูกแก้ว)</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --panel: #ffffff;
+    --border: #cbd5e1;
+    --text: #0f172a;
+    --muted: #475569;
+    --primary: #0284c7;
+    --primary-dark: #0369a1;
+    --ep: #2563eb;
+    --ek: #16a34a;
+    --em: #7c3aed;
+    --eth: #ea580c;
+    --danger: #dc2626;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: 'Sarabun', 'Prompt', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  header {
+    background: linear-gradient(135deg, #0369a1 0%, #0284c7 100%);
+    color: #ffffff;
+    padding: 10px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+    z-index: 10;
+  }
+
+  header h1 {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .track-selector {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .track-btn {
+    background: rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    font-family: inherit;
+  }
+
+  .track-btn:hover {
+    background: rgba(255, 255, 255, 0.3);
+  }
+
+  .track-btn.active {
+    background: #ffffff;
+    color: var(--primary-dark);
+    border-color: #ffffff;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.15);
+  }
+
+  .app-grid {
+    display: grid;
+    grid-template-columns: 1fr 390px;
+    gap: 12px;
+    padding: 12px;
+    flex: 1;
+    max-width: 1620px;
+    width: 100%;
+    margin: 0 auto;
+  }
+
+  @media (max-width: 1024px) {
+    .app-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .main-stage {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .canvas-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .canvas-wrapper {
+    position: relative;
+    width: 100%;
+    height: 470px;
+    background: linear-gradient(180deg, #e0f2fe 0%, #f8fafc 84%, #dcfce7 84%, #bbf7d0 100%);
+    touch-action: none;
+    user-select: none;
+  }
+
+  @media (max-width: 640px) {
+    .canvas-wrapper {
+      height: 370px;
+    }
+  }
+
+  canvas#simCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  canvas#simCanvas.dragging {
+    cursor: grabbing;
+  }
+
+  .hud-energy-box {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(4px);
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 0.82rem;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    pointer-events: none;
+    min-width: 235px;
+  }
+
+  .hud-title {
+    font-weight: 700;
+    color: var(--primary-dark);
+    margin-bottom: 4px;
+    font-size: 0.84rem;
+    border-bottom: 1px solid #e2e8f0;
+    padding-bottom: 3px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .mode-badge {
+    background: #e0f2fe;
+    color: #0369a1;
+    font-size: 0.72rem;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-weight: 700;
+  }
+
+  .hud-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    line-height: 1.44;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    margin-right: 4px;
+  }
+
+  .hud-speedo {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: rgba(255, 255, 255, 0.96);
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    padding: 6px 8px;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    pointer-events: none;
+    text-align: center;
+  }
+
+  .hint-banner {
+    position: absolute;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.82);
+    color: #ffffff;
+    font-size: 0.78rem;
+    padding: 4px 12px;
+    border-radius: 999px;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  .control-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 14px;
+    background: #f8fafc;
+    border-top: 1px solid var(--border);
+  }
+
+  .btn-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .btn {
+    border: 1px solid var(--border);
+    background: #ffffff;
+    color: var(--text);
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.12s ease;
+  }
+
+  .btn:hover {
+    background: #f1f5f9;
+  }
+
+  .btn-primary {
+    background: var(--primary);
+    color: #ffffff;
+    border-color: var(--primary-dark);
+  }
+
+  .btn-primary:hover {
+    background: var(--primary-dark);
+  }
+
+  .btn-toggle.active {
+    background: #e0f2fe;
+    color: var(--primary-dark);
+    border-color: var(--primary);
+  }
+
+  .btn-danger {
+    color: var(--danger);
+    border-color: #fecaca;
+    background: #fef2f2;
+  }
+
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px 14px;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+  }
+
+  .card h2 {
+    margin: 0 0 10px 0;
+    font-size: 0.96rem;
+    color: var(--primary-dark);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid #e2e8f0;
+    padding-bottom: 6px;
+  }
+
+  .param-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 10px;
+    margin-bottom: 11px;
+  }
+
+  .param-item {
+    margin-bottom: 10px;
+    padding-bottom: 9px;
+    border-bottom: 1px dashed #e2e8f0;
+  }
+
+  .param-item:last-child {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: none;
+  }
+
+  .param-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 5px;
+    font-size: 0.88rem;
+    font-weight: 700;
+  }
+
+  .range-hint {
+    font-size: 0.74rem;
+    color: var(--muted);
+    margin-bottom: 5px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .input-unit-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .num-input {
+    width: 100%;
+    padding: 6px 9px;
+    border: 1px solid #94a3b8;
+    border-radius: 8px;
+    font-size: 0.94rem;
+    font-family: inherit;
+    font-weight: 700;
+    color: var(--text);
+    background: #ffffff;
+  }
+
+  .num-input:focus {
+    outline: 2px solid var(--primary);
+    border-color: var(--primary);
+  }
+
+  .unit-switch {
+    display: inline-flex;
+    border: 1px solid #94a3b8;
+    border-radius: 8px;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  .unit-btn {
+    border: none;
+    background: #ffffff;
+    color: var(--muted);
+    padding: 6px 11px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.12s, color 0.12s;
+  }
+
+  .unit-btn.active {
+    background: var(--primary);
+    color: #ffffff;
+  }
+
+  .preset-row {
+    display: flex;
+    gap: 5px;
+    margin-top: 6px;
+    flex-wrap: wrap;
+  }
+
+  .preset-chip {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 0.76rem;
+    cursor: pointer;
+    color: var(--text);
+    font-weight: 600;
+    font-family: inherit;
+    transition: all 0.12s ease;
+  }
+
+  .preset-chip:hover {
+    background: #e0f2fe;
+    border-color: var(--primary);
+    color: var(--primary-dark);
+  }
+
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--primary);
+    margin-top: 6px;
+    cursor: pointer;
+  }
+
+  .sub-note {
+    font-size: 0.76rem;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  .analytics-grid {
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    gap: 12px;
+  }
+
+  @media (max-width: 768px) {
+    .analytics-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .bar-chart-box {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 210px;
+    padding-top: 6px;
+  }
+
+  .bars-area {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-around;
+    height: 155px;
+    border-bottom: 2px solid #94a3b8;
+    padding: 0 8px;
+    background: repeating-linear-gradient(
+      to top,
+      transparent,
+      transparent 30px,
+      #f1f5f9 30px,
+      #f1f5f9 31px
+    );
+  }
+
+  .bar-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 48px;
+    height: 100%;
+    justify-content: flex-end;
+  }
+
+  .bar-val {
+    font-size: 0.7rem;
+    font-weight: 700;
+    margin-bottom: 3px;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .bar-fill {
+    width: 30px;
+    border-radius: 6px 6px 0 0;
+    transition: height 0.06s linear;
+    min-height: 2px;
+  }
+
+  .bar-labels {
+    display: flex;
+    justify-content: space-around;
+    padding: 5px 8px 0 8px;
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+
+  table.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+    text-align: right;
+  }
+
+  table.data-table th,
+  table.data-table td {
+    padding: 6px 8px;
+    border-bottom: 1px solid #e2e8f0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  table.data-table th {
+    background: #f8fafc;
+    color: var(--muted);
+    font-weight: 700;
+  }
+
+  table.data-table th:first-child,
+  table.data-table td:first-child {
+    text-align: left;
+  }
+
+  .table-scroll {
+    max-height: 185px;
+    overflow-y: auto;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🔮 ระบบจำลองพลังงานศักย์โน้มถ่วงและพลังงานกล (ลูกแก้ว)</h1>
+  <div class="track-selector" id="trackSelector">
+    <button class="track-btn active" data-track="I">1. รางรูป I</button>
+    <button class="track-btn" data-track="U">2. รางรูป U</button>
+    <button class="track-btn" data-track="HILL">3. รางมีเนิน</button>
+    <button class="track-btn" data-track="INCLINE">4. รางลาดเอียง</button>
+    <button class="track-btn" data-track="CUSTOM">5. รางกำหนดเอง</button>
+    <button class="track-btn" data-track="FREE">6. โหมดไม่มีราง</button>
+  </div>
+</header>
+
+<div class="app-grid">
+  <div class="main-stage">
+    <div class="canvas-card">
+      <div class="canvas-wrapper" id="canvasWrapper">
+        <canvas id="simCanvas"></canvas>
+
+        <div class="hud-energy-box" id="hudEnergyBox">
+          <div class="hud-title">
+            <span>📊 ค่าพลังงานลูกแก้ว</span>
+            <span class="mode-badge" id="hudModeBadge">1. รางรูป I</span>
+          </div>
+          <div class="hud-row"><span>มวล (m):</span><strong id="hudM">0.10 g (0.00010 kg)</strong></div>
+          <div class="hud-row"><span>ความสูง (h):</span><strong id="hudH">20.0 cm (0.200 m)</strong></div>
+          <div class="hud-row"><span>อัตราเร็ว (v):</span><strong id="hudV">0.00 m/s</strong></div>
+          <div class="hud-row"><span><i class="dot" style="background:var(--ep)"></i>Ep (mgh):</span><strong id="hudEp" style="color:var(--ep)">0.000196 J</strong></div>
+          <div class="hud-row"><span><i class="dot" style="background:var(--ek)"></i>Ek (½mv²):</span><strong id="hudEk" style="color:var(--ek)">0.000000 J</strong></div>
+          <div class="hud-row"><span><i class="dot" style="background:var(--em)"></i>Em (Ep+Ek):</span><strong id="hudEm" style="color:var(--em)">0.000196 J</strong></div>
+          <div class="hud-row"><span><i class="dot" style="background:var(--eth)"></i>ความร้อน (Eth):</span><strong id="hudEth" style="color:var(--eth)">0.000000 J</strong></div>
+        </div>
+
+        <div class="hud-speedo" id="hudSpeedoBox">
+          <canvas id="speedoCanvas" width="118" height="76"></canvas>
+        </div>
+
+        <div class="hint-banner" id="hintBanner">
+          พิมพ์ตัวเลขหรือกดปุ่มลัดมวล/ความสูงได้ทันที • สเกลฉากปรับช่วง 20 cm – 200 m อัตโนมัติ
+        </div>
+      </div>
+
+      <div class="control-bar">
+        <div class="btn-group">
+          <button class="btn btn-primary" id="btnPlayPause">▶ เริ่ม / ปล่อยลูกแก้ว</button>
+          <button class="btn" id="btnStep">⏭ ทีละขั้น</button>
+          <button class="btn btn-danger" id="btnReset">↺ รีเซ็ต</button>
+          <button class="btn" id="btnSnapshot">📸 บันทึกค่า (Snapshot)</button>
+        </div>
+        <div class="btn-group">
+          <button class="btn btn-toggle" id="btnSlow">🐢 Slow Motion</button>
+          <button class="btn btn-toggle active" id="btnGrid">▦ Grid</button>
+          <button class="btn btn-toggle active" id="btnEnergyOverlay">⚡ ค่าพลังงาน</button>
+          <button class="btn btn-toggle active" id="btnSpeedoToggle">⏱ Speedometer</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="analytics-grid">
+      <div class="card">
+        <h2>กราฟแท่งพลังงาน <span id="energyScaleTag" style="font-size:0.75rem;color:var(--muted);font-weight:500;">(J)</span></h2>
+        <div class="bar-chart-box">
+          <div class="bars-area">
+            <div class="bar-col">
+              <div class="bar-val" id="barEpVal" style="color:var(--ep)">0.000196</div>
+              <div class="bar-fill" id="barEp" style="background:var(--ep);height:85%;"></div>
+            </div>
+            <div class="bar-col">
+              <div class="bar-val" id="barEkVal" style="color:var(--ek)">0</div>
+              <div class="bar-fill" id="barEk" style="background:var(--ek);height:2%;"></div>
+            </div>
+            <div class="bar-col">
+              <div class="bar-val" id="barEthVal" style="color:var(--eth)">0</div>
+              <div class="bar-fill" id="barEth" style="background:var(--eth);height:2%;"></div>
+            </div>
+            <div class="bar-col">
+              <div class="bar-val" id="barEmVal" style="color:var(--em)">0.000196</div>
+              <div class="bar-fill" id="barEm" style="background:var(--em);height:85%;"></div>
+            </div>
+          </div>
+          <div class="bar-labels">
+            <span style="color:var(--ep)">Ep</span>
+            <span style="color:var(--ek)">Ek</span>
+            <span style="color:var(--eth)">Eth</span>
+            <span style="color:var(--em)">รวม</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>กราฟการเปลี่ยนแปลงพลังงานตามเวลา (Energy vs Time)</h2>
+        <canvas id="timeGraphCanvas" width="520" height="205" style="width:100%;height:205px;display:block;"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>
+        <span>ตารางบันทึกค่าพลังงานและจุดเปรียบเทียบ</span>
+        <button class="btn" id="btnClearTable" style="padding:3px 9px;font-size:0.76rem;">ล้างตาราง</button>
+      </h2>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>จุดบันทึก</th>
+              <th>มวล (m)</th>
+              <th>ความสูง (h)</th>
+              <th>เร็ว v (m/s)</th>
+              <th>Ep (J)</th>
+              <th>Ek (J)</th>
+              <th>Eth (J)</th>
+              <th>Em รวม (J)</th>
+            </tr>
+          </thead>
+          <tbody id="dataTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <aside class="sidebar">
+    <div class="card">
+      <h2>⚙️ กำหนดตัวแปรการทดลอง (Real-time)</h2>
+
+      <!-- 1. มวลลูกแก้ว (m): 0.1 g - 100 kg -->
+      <div class="param-box">
+        <div class="param-header">
+          <label for="massInput">1. มวลลูกแก้ว (m)</label>
+          <span id="massEquiv" style="font-size:0.78rem;color:var(--primary-dark);font-weight:700;">= 0.00010 kg</span>
+        </div>
+        <div class="range-hint">
+          <span>ช่วงที่กำหนดได้: 0.1 g – 100 kg</span>
+          <span id="massUnitHint">หน่วยปัจจุบัน: กรัม (g)</span>
+        </div>
+        <div class="input-unit-row">
+          <input type="number" id="massInput" class="num-input" value="0.1" min="0.1" max="100000" step="any" placeholder="พิมพ์ค่ามวล...">
+          <div class="unit-switch" id="massUnitSwitch">
+            <button type="button" class="unit-btn active" data-unit="g">g (กรัม)</button>
+            <button type="button" class="unit-btn" data-unit="kg">kg (กก.)</button>
+          </div>
+        </div>
+        <input type="range" id="massSlider" min="0" max="1000" step="1" value="0">
+        <div class="preset-row">
+          <button type="button" class="preset-chip" data-mass-g="0.1">0.1 g</button>
+          <button type="button" class="preset-chip" data-mass-g="5">5 g</button>
+          <button type="button" class="preset-chip" data-mass-g="50">50 g</button>
+          <button type="button" class="preset-chip" data-mass-g="500">500 g</button>
+          <button type="button" class="preset-chip" data-mass-g="1000">1 kg</button>
+          <button type="button" class="preset-chip" data-mass-g="10000">10 kg</button>
+          <button type="button" class="preset-chip" data-mass-g="100000">100 kg</button>
+        </div>
+      </div>
+
+      <!-- 2. ความสูง (h): 20 cm - 200 m -->
+      <div class="param-box">
+        <div class="param-header">
+          <label for="heightInput">2. ความสูง (h)</label>
+          <span id="heightEquiv" style="font-size:0.78rem;color:var(--primary-dark);font-weight:700;">= 0.200 m</span>
+        </div>
+        <div class="range-hint">
+          <span>ช่วงที่กำหนดได้: 20 cm – 200 m</span>
+          <span id="heightUnitHint">หน่วยปัจจุบัน: เซนติเมตร (cm)</span>
+        </div>
+        <div class="input-unit-row">
+          <input type="number" id="heightInput" class="num-input" value="20" min="20" max="20000" step="any" placeholder="พิมพ์ค่าความสูง...">
+          <div class="unit-switch" id="heightUnitSwitch">
+            <button type="button" class="unit-btn active" data-unit="cm">cm (ซม.)</button>
+            <button type="button" class="unit-btn" data-unit="m">m (ม.)</button>
+          </div>
+        </div>
+        <input type="range" id="heightSlider" min="0" max="1000" step="1" value="0">
+        <div class="preset-row">
+          <button type="button" class="preset-chip" data-height-m="0.20">20 cm</button>
+          <button type="button" class="preset-chip" data-height-m="0.50">50 cm</button>
+          <button type="button" class="preset-chip" data-height-m="1.00">1 m (100 cm)</button>
+          <button type="button" class="preset-chip" data-height-m="5.00">5 m</button>
+          <button type="button" class="preset-chip" data-height-m="20.0">20 m</button>
+          <button type="button" class="preset-chip" data-height-m="100.0">100 m</button>
+          <button type="button" class="preset-chip" data-height-m="200.0">200 m</button>
+        </div>
+      </div>
+
+      <div class="param-item">
+        <div class="param-header">
+          <label for="v0Input">3. ความเร็วเริ่มต้น (v₀)</label>
+          <span id="v0Label">0.00 m/s</span>
+        </div>
+        <div class="input-unit-row">
+          <input type="number" id="v0Input" class="num-input" value="0" min="0" max="50" step="0.1">
+          <span style="font-size:0.82rem;font-weight:700;color:var(--muted);padding:0 6px;">m/s</span>
+        </div>
+        <input type="range" id="v0Slider" min="0" max="20" step="0.1" value="0">
+      </div>
+
+      <div class="param-item">
+        <div class="param-header">
+          <label for="angleInput">4. มุมการปล่อยลูกแก้ว (θ)</label>
+          <span id="angleLabel">0°</span>
+        </div>
+        <div class="input-unit-row">
+          <input type="number" id="angleInput" class="num-input" value="0" min="-90" max="90" step="1">
+          <span style="font-size:0.82rem;font-weight:700;color:var(--muted);padding:0 6px;">องศา</span>
+        </div>
+        <input type="range" id="angleSlider" min="-90" max="90" step="1" value="0">
+      </div>
+
+      <div class="param-item">
+        <div class="param-header">
+          <label for="gInput">5. ความเร่งโน้มถ่วง (g)</label>
+          <span id="gLabel">9.80 m/s²</span>
+        </div>
+        <div class="input-unit-row">
+          <input type="number" id="gInput" class="num-input" value="9.8" min="0.1" max="30" step="0.1">
+          <span style="font-size:0.82rem;font-weight:700;color:var(--muted);padding:0 6px;">m/s²</span>
+        </div>
+        <div class="preset-row">
+          <button type="button" class="preset-chip" data-g="9.8">โลก (9.8)</button>
+          <button type="button" class="preset-chip" data-g="10">ค่าประมาณ (10)</button>
+          <button type="button" class="preset-chip" data-g="1.62">ดวงจันทร์ (1.62)</button>
+          <button type="button" class="preset-chip" data-g="3.72">ดาวอังคาร (3.72)</button>
+        </div>
+      </div>
+
+      <div class="param-item">
+        <div class="param-header">
+          <label for="frictionSlider">6. สัมประสิทธิ์แรงเสียดทาน (μ)</label>
+          <span id="frictionLabel">0.00 (ไม่มีแรงเสียดทาน)</span>
+        </div>
+        <input type="range" id="frictionSlider" min="0" max="0.5" step="0.01" value="0">
+      </div>
+
+      <div class="param-item">
+        <div class="param-header">
+          <label for="airSlider">7. แรงต้านอากาศ (Air Drag)</label>
+          <span id="airLabel">0.00</span>
+        </div>
+        <input type="range" id="airSlider" min="0" max="0.5" step="0.01" value="0">
+      </div>
+    </div>
+
+    <div class="card" style="background:#f8fafc;">
+      <h2>📐 สูตรฟิสิกส์ที่ใช้คำนวณ</h2>
+      <div style="font-size:0.82rem;line-height:1.65;color:var(--muted);">
+        <div>• <strong>พลังงานศักย์โน้มถ่วง:</strong> E<sub>p</sub> = mgh</div>
+        <div>• <strong>พลังงานจลน์:</strong> E<sub>k</sub> = ½mv²</div>
+        <div>• <strong>พลังงานกลรวม:</strong> E<sub>m</sub> = E<sub>p</sub> + E<sub>k</sub></div>
+        <div>• <strong>แรงโน้มถ่วง / น้ำหนัก:</strong> W = F<sub>g</sub> = mg</div>
+        <div class="sub-note" style="margin-top:6px;">
+          * เมื่อเปลี่ยนความสูงตั้งแต่ 20 cm ไปจนถึง 200 m ระบบจะปรับสเกลความสูงของฉากและรางโดยอัตโนมัติ
+        </div>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const canvas = document.getElementById('simCanvas');
+  const ctx = canvas.getContext('2d');
+  const speedoCanvas = document.getElementById('speedoCanvas');
+  const speedoCtx = speedoCanvas.getContext('2d');
+  const timeCanvas = document.getElementById('timeGraphCanvas');
+  const timeCtx = timeCanvas.getContext('2d');
+
+  const massInput = document.getElementById('massInput');
+  const massSlider = document.getElementById('massSlider');
+  const massEquiv = document.getElementById('massEquiv');
+  const massUnitHint = document.getElementById('massUnitHint');
+
+  const heightInput = document.getElementById('heightInput');
+  const heightSlider = document.getElementById('heightSlider');
+  const heightEquiv = document.getElementById('heightEquiv');
+  const heightUnitHint = document.getElementById('heightUnitHint');
+
+  const v0Input = document.getElementById('v0Input');
+  const v0Slider = document.getElementById('v0Slider');
+  const v0Label = document.getElementById('v0Label');
+  const angleInput = document.getElementById('angleInput');
+  const angleSlider = document.getElementById('angleSlider');
+  const angleLabel = document.getElementById('angleLabel');
+  const gInput = document.getElementById('gInput');
+  const gLabel = document.getElementById('gLabel');
+  const frictionSlider = document.getElementById('frictionSlider');
+  const frictionLabel = document.getElementById('frictionLabel');
+  const airSlider = document.getElementById('airSlider');
+  const airLabel = document.getElementById('airLabel');
+
+  const MIN_MASS_KG = 0.0001; // 0.1 g
+  const MAX_MASS_KG = 100.0;  // 100 kg
+  const MIN_HEIGHT_M = 0.20;  // 20 cm
+  const MAX_HEIGHT_M = 200.0; // 200 m
+
+  const GROUND_PAD_PX = 42;
+  const TOP_PAD_PX = 26;
+  const SIDE_PAD_PX = 42;
+
+  const TRACK_NAMES = {
+    I: '1. รางรูป I',
+    U: '2. รางรูป U',
+    HILL: '3. รางมีเนิน',
+    INCLINE: '4. รางลาดเอียง',
+    CUSTOM: '5. รางกำหนดเอง',
+    FREE: '6. โหมดไม่มีราง'
+  };
+
+  const state = {
+    trackType: 'I',
+    massKg: 0.0001, // 0.1 g initial
+    massUnit: 'g',
+    heightUnit: 'cm',
+    g: 9.8,
+    mu: 0.0,
+    airDrag: 0.0,
+    v0: 0.0,
+    launchAngleDeg: 0,
+
+    // Dynamic world bounds (scale automatically from 20 cm up to 200 m)
+    worldH: 2.0,
+    worldW: 3.2,
+
+    x: 0.85,
+    y: 0.20, // 20 cm initial
+    vx: 0,
+    vy: 0,
+    spinAngle: 0,
+    onTrack: false,
+
+    ep: 0,
+    ek: 0,
+    eth: 0,
+    em: 0,
+    refEm: 0.000196,
+
+    running: false,
+    slowMotion: false,
+    showGrid: true,
+    showEnergyOverlay: true,
+    showSpeedometer: true,
+    simTime: 0,
+
+    draggingMarble: false,
+    draggingCtrlIdx: -1,
+
+    // Normalized control points (0..1 of worldW, 0..1 of worldH)
+    customCtrlNorm: [
+      { nx: 0.11, ny: 0.75 },
+      { nx: 0.30, ny: 0.22 },
+      { nx: 0.50, ny: 0.48 },
+      { nx: 0.70, ny: 0.14 },
+      { nx: 0.89, ny: 0.65 }
+    ],
+    trackPoints: [],
+    history: [],
+    snapshots: []
+  };
+
+  // Logarithmic slider mapping for smooth control across 6 orders of magnitude (0.1 g -> 100 kg)
+  function massToSlider(kg) {
+    const clamped = Math.max(MIN_MASS_KG, Math.min(MAX_MASS_KG, kg));
+    const ratio = Math.log10(clamped / MIN_MASS_KG) / Math.log10(MAX_MASS_KG / MIN_MASS_KG);
+    return Math.round(ratio * 1000);
+  }
+
+  function sliderToMass(val) {
+    const ratio = Math.max(0, Math.min(1, val / 1000));
+    return MIN_MASS_KG * Math.pow(MAX_MASS_KG / MIN_MASS_KG, ratio);
+  }
+
+  // Logarithmic slider mapping for height (20 cm = 0.20 m -> 200 m)
+  function heightToSlider(m) {
+    const clamped = Math.max(MIN_HEIGHT_M, Math.min(MAX_HEIGHT_M, m));
+    const ratio = Math.log10(clamped / MIN_HEIGHT_M) / Math.log10(MAX_HEIGHT_M / MIN_HEIGHT_M);
+    return Math.round(ratio * 1000);
+  }
+
+  function sliderToHeight(val) {
+    const ratio = Math.max(0, Math.min(1, val / 1000));
+    return MIN_HEIGHT_M * Math.pow(MAX_HEIGHT_M / MIN_HEIGHT_M, ratio);
+  }
+
+  function getMarbleVisualRadiusPx() {
+    const massGrams = Math.max(0.1, state.massKg * 1000);
+    // Always clearly visible (18 px at 0.1 g up to 34 px at 100 kg)
+    const logFactor = Math.max(0, Math.log10(massGrams / 0.1));
+    return Math.min(34, Math.max(18, 18 + logFactor * 2.6));
+  }
+
+  function getTrackSnapRadiusM() {
+    return state.worldH * 0.024;
+  }
+
+  function adjustWorldScaleForHeight(targetHeightM, preserveRatio = false) {
+    const oldH = state.worldH;
+    const oldW = state.worldW;
+    let newH = Math.max(2.0, Math.ceil((targetHeightM * 1.25) * 10) / 10);
+    if (newH > 250) newH = 250;
+    const newW = newH * 1.6;
+
+    if (Math.abs(newH - oldH) > 1e-6) {
+      state.worldH = newH;
+      state.worldW = newW;
+      if (preserveRatio && oldW > 0) {
+        state.x = (state.x / oldW) * newW;
+      } else {
+        state.x = Math.max(newW * 0.06, Math.min(newW * 0.94, state.x));
+      }
+      buildTrack();
+    }
+  }
+
+  function roundRectPath(c, x, y, w, h, r) {
+    const rad = Math.min(r, w / 2, h / 2);
+    c.beginPath();
+    c.moveTo(x + rad, y);
+    c.arcTo(x + w, y, x + w, y + h, rad);
+    c.arcTo(x + w, y + h, x, y + h, rad);
+    c.arcTo(x, y + h, x, y, rad);
+    c.arcTo(x, y, x + w, y, rad);
+    c.closePath();
+  }
+
+  function getMetrics() {
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(300, rect.width);
+    const h = Math.max(240, rect.height);
+    const usableW = w - SIDE_PAD_PX * 2;
+    const usableH = h - GROUND_PAD_PX - TOP_PAD_PX;
+    return { w, h, usableW, usableH };
+  }
+
+  function worldToScreen(wx, wy) {
+    const m = getMetrics();
+    const sx = SIDE_PAD_PX + (wx / state.worldW) * m.usableW;
+    const sy = m.h - GROUND_PAD_PX - (wy / state.worldH) * m.usableH;
+    return { x: sx, y: sy };
+  }
+
+  function screenToWorld(sx, sy) {
+    const m = getMetrics();
+    const wx = ((sx - SIDE_PAD_PX) / m.usableW) * state.worldW;
+    const wy = ((m.h - GROUND_PAD_PX - sy) / m.usableH) * state.worldH;
+    return {
+      x: Math.max(state.worldW * 0.02, Math.min(state.worldW * 0.98, wx)),
+      y: Math.max(0, Math.min(state.worldH, wy))
+    };
+  }
+
+  function sampleCatmullRom(ctrlPts, samplesPerSeg = 45) {
+    if (!ctrlPts || ctrlPts.length < 2) return [];
+    const pts = [];
+    const n = ctrlPts.length;
+    for (let i = 0; i < n - 1; i++) {
+      const p0 = ctrlPts[Math.max(0, i - 1)];
+      const p1 = ctrlPts[i];
+      const p2 = ctrlPts[i + 1];
+      const p3 = ctrlPts[Math.min(n - 1, i + 2)];
+
+      for (let s = 0; s < samplesPerSeg; s++) {
+        const t = s / samplesPerSeg;
+        const t2 = t * t;
+        const t3 = t2 * t;
+
+        const x = 0.5 * (
+          (2 * p1.x) +
+          (-p0.x + p2.x) * t +
+          (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 +
+          (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3
+        );
+        const y = 0.5 * (
+          (2 * p1.y) +
+          (-p0.y + p2.y) * t +
+          (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 +
+          (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3
+        );
+        pts.push({
+          x: Math.max(state.worldW * 0.02, Math.min(state.worldW * 0.98, x)),
+          y: Math.max(state.worldH * 0.01, Math.min(state.worldH * 0.96, y))
+        });
+      }
+    }
+    pts.push({ ...ctrlPts[n - 1] });
+    return pts;
+  }
+
+  function buildTrack() {
+    const type = state.trackType;
+    const W = state.worldW;
+    const H = state.worldH;
+    document.getElementById('hudModeBadge').textContent = TRACK_NAMES[type] || type;
+
+    if (type === 'FREE') {
+      state.trackPoints = [];
+      state.onTrack = false;
+      return;
+    }
+
+    let ctrl = [];
+    if (type === 'I') {
+      const trackY = H * 0.06;
+      ctrl = [
+        { x: W * 0.10, y: trackY },
+        { x: W * 0.30, y: trackY },
+        { x: W * 0.50, y: trackY },
+        { x: W * 0.70, y: trackY },
+        { x: W * 0.90, y: trackY }
+      ];
+    } else if (type === 'U') {
+      const pts = [];
+      const steps = 160;
+      const xStart = W * 0.12, xEnd = W * 0.88;
+      const xMid = (xStart + xEnd) / 2;
+      const halfSpan = (xEnd - xStart) / 2;
+      for (let i = 0; i <= steps; i++) {
+        const u = (i / steps) * 2 - 1;
+        const x = xMid + u * halfSpan;
+        const y = H * 0.06 + (H * 0.74) * (u * u);
+        pts.push({ x, y });
+      }
+      state.trackPoints = pts;
+      return;
+    } else if (type === 'HILL') {
+      ctrl = [
+        { x: W * 0.10, y: H * 0.78 },
+        { x: W * 0.28, y: H * 0.12 },
+        { x: W * 0.48, y: H * 0.48 },
+        { x: W * 0.69, y: H * 0.08 },
+        { x: W * 0.90, y: H * 0.68 }
+      ];
+    } else if (type === 'INCLINE') {
+      ctrl = [
+        { x: W * 0.11, y: H * 0.75 },
+        { x: W * 0.33, y: H * 0.42 },
+        { x: W * 0.55, y: H * 0.11 },
+        { x: W * 0.74, y: H * 0.06 },
+        { x: W * 0.92, y: H * 0.06 }
+      ];
+    } else if (type === 'CUSTOM') {
+      ctrl = state.customCtrlNorm.map(c => ({ x: c.nx * W, y: c.ny * H }));
+    }
+
+    state.trackPoints = sampleCatmullRom(ctrl, 45);
+  }
+
+  function findClosestTrackPoint(px, py) {
+    const pts = state.trackPoints;
+    if (!pts || pts.length < 2) return null;
+
+    let bestDistSq = Infinity;
+    let bestPoint = null;
+    let bestTangent = { x: 1, y: 0 };
+    let bestNormal = { x: 0, y: 1 };
+
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq < 1e-10) continue;
+
+      let t = ((px - a.x) * dx + (py - a.y) * dy) / lenSq;
+      t = Math.max(0, Math.min(1, t));
+
+      const cx = a.x + t * dx;
+      const cy = a.y + t * dy;
+      const distSq = (px - cx) * (px - cx) + (py - cy) * (py - cy);
+
+      if (distSq < bestDistSq) {
+        bestDistSq = distSq;
+        const len = Math.sqrt(lenSq);
+        const tx = dx / len;
+        const ty = dy / len;
+        let nx = -ty;
+        let ny = tx;
+        if (ny < 0) {
+          nx = -nx;
+          ny = -ny;
+        }
+        bestPoint = { x: cx, y: cy };
+        bestTangent = { x: tx, y: ty };
+        bestNormal = { x: nx, y: ny };
+      }
+    }
+
+    if (!bestPoint) return null;
+    return {
+      point: bestPoint,
+      tangent: bestTangent,
+      normal: bestNormal,
+      dist: Math.sqrt(bestDistSq)
+    };
+  }
+
+  function formatEnergy(valJ) {
+    if (!Number.isFinite(valJ) || Math.abs(valJ) < 1e-12) return '0.000000 J';
+    if (Math.abs(valJ) < 0.01) {
+      return `${valJ.toFixed(6)} J (${(valJ * 1000).toFixed(3)} mJ)`;
+    }
+    if (Math.abs(valJ) >= 1000) {
+      return `${valJ.toLocaleString('en-US', { maximumFractionDigits: 2 })} J`;
+    }
+    return `${valJ.toFixed(4)} J`;
+  }
+
+  function formatEnergyShort(valJ) {
+    if (!Number.isFinite(valJ) || Math.abs(valJ) < 1e-12) return '0';
+    if (Math.abs(valJ) < 0.01) return valJ.toFixed(6);
+    if (Math.abs(valJ) >= 1000) return valJ.toFixed(1);
+    return valJ.toFixed(4);
+  }
+
+  function formatMassText(kg, unit) {
+    if (unit === 'g') {
+      const g = kg * 1000;
+      return `${g >= 100 ? g.toLocaleString('en-US', { maximumFractionDigits: 2 }) : +g.toFixed(4)} g`;
+    }
+    return `${+kg.toFixed(5)} kg`;
+  }
+
+  function formatHeightText(m, unit) {
+    if (unit === 'cm') {
+      const cm = m * 100;
+      return `${cm >= 100 ? cm.toLocaleString('en-US', { maximumFractionDigits: 1 }) : +cm.toFixed(2)} cm`;
+    }
+    return `${+m.toFixed(3)} m`;
+  }
+
+  function updateEnergies(resetRef = false) {
+    const m = Math.max(1e-7, state.massKg);
+    const g = Math.max(0, state.g);
+    const h = Math.max(0, state.y);
+    const vSq = state.vx * state.vx + state.vy * state.vy;
+
+    const ep = m * g * h;
+    const ek = 0.5 * m * vSq;
+
+    if (resetRef) {
+      state.eth = 0;
+      state.refEm = Math.max(1e-7, ep + ek);
+    }
+
+    if (state.mu === 0 && state.airDrag === 0 && !state.draggingMarble) {
+      state.eth = 0;
+      const targetEm = state.refEm;
+      const currentEm = ep + ek;
+      if (currentEm > 1e-12 && Math.abs(currentEm - targetEm) > 1e-9) {
+        const desiredEk = Math.max(0, targetEm - ep);
+        const desiredSpeed = Math.sqrt((2 * desiredEk) / m);
+        const curSpeed = Math.sqrt(vSq);
+        if (curSpeed > 1e-7 && Number.isFinite(desiredSpeed)) {
+          const ratio = desiredSpeed / curSpeed;
+          state.vx *= ratio;
+          state.vy *= ratio;
+        }
+      }
+    }
+
+    state.ep = m * g * Math.max(0, state.y);
+    state.ek = 0.5 * m * (state.vx * state.vx + state.vy * state.vy);
+    state.em = state.ep + state.ek;
+  }
+
+  function applyInitialVelocity() {
+    const rad = (state.launchAngleDeg * Math.PI) / 180;
+    state.vx = state.v0 * Math.cos(rad);
+    state.vy = state.v0 * Math.sin(rad);
+    updateEnergies(true);
+  }
+
+  function stepPhysics(dt) {
+    if (state.draggingMarble) return;
+
+    const subSteps = 10;
+    const hDt = dt / subSteps;
+    const g = state.g;
+    const m = state.massKg;
+    const snapR = getTrackSnapRadiusM();
+    const sideMargin = state.worldW * 0.02;
+
+    for (let step = 0; step < subSteps; step++) {
+      const prevEm = m * g * Math.max(0, state.y) + 0.5 * m * (state.vx * state.vx + state.vy * state.vy);
+
+      state.vy -= g * hDt;
+
+      if (state.airDrag > 0) {
+        const dragFactor = Math.max(0, 1 - state.airDrag * 0.45 * hDt);
+        state.vx *= dragFactor;
+        state.vy *= dragFactor;
+      }
+
+      state.x += state.vx * hDt;
+      state.y += state.vy * hDt;
+
+      if (state.x < sideMargin) {
+        state.x = sideMargin;
+        state.vx = Math.abs(state.vx) * (state.mu > 0 ? 0.85 : 1.0);
+      } else if (state.x > state.worldW - sideMargin) {
+        state.x = state.worldW - sideMargin;
+        state.vx = -Math.abs(state.vx) * (state.mu > 0 ? 0.85 : 1.0);
+      }
+
+      if (state.y > state.worldH) {
+        state.y = state.worldH;
+        if (state.vy > 0) state.vy = -state.vy * 0.8;
+      }
+
+      state.onTrack = false;
+      if (state.trackType !== 'FREE' && state.trackPoints.length > 1) {
+        const hit = findClosestTrackPoint(state.x, state.y);
+        if (hit && hit.dist <= snapR * 1.2) {
+          const relY = state.y - hit.point.y;
+          const vDotN = state.vx * hit.normal.x + state.vy * hit.normal.y;
+
+          if (vDotN <= 0.25 || relY >= -snapR * 0.5) {
+            state.onTrack = true;
+            state.x = hit.point.x;
+            state.y = hit.point.y;
+
+            let vTang = state.vx * hit.tangent.x + state.vy * hit.tangent.y;
+
+            if (state.mu > 0 && Math.abs(vTang) > 1e-5) {
+              const normalAccel = Math.max(0, g * Math.abs(hit.normal.y));
+              const decel = state.mu * normalAccel * hDt;
+              if (Math.abs(vTang) <= decel) {
+                vTang = 0;
+              } else {
+                vTang -= Math.sign(vTang) * decel;
+              }
+            }
+
+            state.vx = vTang * hit.tangent.x;
+            state.vy = vTang * hit.tangent.y;
+          }
+        }
+      }
+
+      if (state.y <= 0) {
+        state.y = 0;
+        if (state.vy < 0) {
+          const restitution = (state.mu === 0 && state.airDrag === 0) ? 0.92 : Math.max(0.15, 0.65 - state.mu);
+          if (Math.abs(state.vy) < 0.08) {
+            state.vy = 0;
+          } else {
+            state.vy = -state.vy * restitution;
+          }
+        }
+        if (state.mu > 0 && Math.abs(state.vx) > 1e-5) {
+          const decel = state.mu * g * hDt;
+          state.vx = Math.abs(state.vx) <= decel ? 0 : state.vx - Math.sign(state.vx) * decel;
+        }
+      }
+
+      const postEm = m * g * Math.max(0, state.y) + 0.5 * m * (state.vx * state.vx + state.vy * state.vy);
+      if ((state.mu > 0 || state.airDrag > 0) && postEm < prevEm) {
+        state.eth += (prevEm - postEm);
+      }
+    }
+
+    state.spinAngle += (state.vx * dt) / Math.max(0.02, snapR);
+    state.simTime += dt;
+    updateEnergies(false);
+
+    if (state.history.length === 0 || state.simTime - state.history[state.history.length - 1].t >= 0.04) {
+      state.history.push({
+        t: state.simTime,
+        ep: state.ep,
+        ek: state.ek,
+        eth: state.eth,
+        em: state.em
+      });
+      if (state.history.length > 220) {
+        state.history.shift();
+      }
+    }
+  }
+
+  function renderSimulation() {
+    const dpr = window.devicePixelRatio || 1;
+    const m = getMetrics();
+    if (canvas.width !== Math.round(m.w * dpr) || canvas.height !== Math.round(m.h * dpr)) {
+      canvas.width = Math.round(m.w * dpr);
+      canvas.height = Math.round(m.h * dpr);
+    }
+
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, m.w, m.h);
+
+    if (state.showGrid) {
+      ctx.lineWidth = 1;
+      ctx.font = '600 10.5px Sarabun, sans-serif';
+      const numGridLines = 10;
+      for (let i = 0; i <= numGridLines; i++) {
+        const wy = (state.worldH * i) / numGridLines;
+        const p = worldToScreen(0, wy);
+        ctx.strokeStyle = i === 0 ? 'rgba(21, 128, 61, 0.5)' : 'rgba(148, 163, 184, 0.35)';
+        ctx.beginPath();
+        ctx.moveTo(SIDE_PAD_PX, p.y);
+        ctx.lineTo(m.w - SIDE_PAD_PX, p.y);
+        ctx.stroke();
+
+        ctx.fillStyle = '#475569';
+        const labelStr = state.heightUnit === 'cm'
+          ? `${Math.round(wy * 100)} cm`
+          : `${+wy.toFixed(2)} m`;
+        ctx.fillText(labelStr, 3, p.y + 4);
+      }
+
+      for (let j = 0; j <= 6; j++) {
+        const wx = (state.worldW * j) / 6;
+        const p = worldToScreen(wx, 0);
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+        ctx.beginPath();
+        ctx.moveTo(p.x, TOP_PAD_PX);
+        ctx.lineTo(p.x, m.h - GROUND_PAD_PX);
+        ctx.stroke();
+      }
+    }
+
+    const groundY = worldToScreen(0, 0).y;
+    ctx.strokeStyle = '#15803d';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, groundY);
+    ctx.lineTo(m.w, groundY);
+    ctx.stroke();
+
+    if (state.trackType !== 'FREE' && state.trackPoints.length > 1) {
+      ctx.strokeStyle = 'rgba(100, 116, 139, 0.35)';
+      ctx.lineWidth = 3;
+      const stepIdx = Math.max(1, Math.floor(state.trackPoints.length / 6));
+      for (let i = 0; i < state.trackPoints.length; i += stepIdx) {
+        const pt = worldToScreen(state.trackPoints[i].x, state.trackPoints[i].y);
+        if (groundY - pt.y > 10) {
+          ctx.beginPath();
+          ctx.moveTo(pt.x, pt.y + 6);
+          ctx.lineTo(pt.x, groundY);
+          ctx.stroke();
+        }
+      }
+
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 12;
+      ctx.beginPath();
+      state.trackPoints.forEach((pt, idx) => {
+        const s = worldToScreen(pt.x, pt.y);
+        if (idx === 0) ctx.moveTo(s.x, s.y + 5);
+        else ctx.lineTo(s.x, s.y + 5);
+      });
+      ctx.stroke();
+
+      ctx.strokeStyle = state.mu > 0 ? '#f59e0b' : '#38bdf8';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      state.trackPoints.forEach((pt, idx) => {
+        const s = worldToScreen(pt.x, pt.y);
+        if (idx === 0) ctx.moveTo(s.x, s.y + 5);
+        else ctx.lineTo(s.x, s.y + 5);
+      });
+      ctx.stroke();
+
+      if (state.trackType === 'CUSTOM') {
+        state.customCtrlNorm.forEach((cp, idx) => {
+          const s = worldToScreen(cp.nx * state.worldW, cp.ny * state.worldH);
+          ctx.fillStyle = '#f97316';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y + 5, 9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#0f172a';
+          ctx.font = 'bold 10px Sarabun, sans-serif';
+          ctx.fillText(`จุด ${idx + 1}`, s.x - 12, s.y - 9);
+        });
+      }
+    }
+
+    const marbleScreen = worldToScreen(state.x, state.y);
+    const rPx = getMarbleVisualRadiusPx();
+    const marbleCenterY = marbleScreen.y - rPx + 4;
+
+    if (state.y > 0.005) {
+      ctx.save();
+      ctx.strokeStyle = '#0284c7';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(marbleScreen.x, marbleCenterY + rPx);
+      ctx.lineTo(marbleScreen.x, groundY);
+      ctx.stroke();
+      ctx.restore();
+
+      const hBadgeStr = `h = ${formatHeightText(state.y, state.heightUnit)}`;
+      ctx.font = 'bold 11px Sarabun, sans-serif';
+      const badgeW = Math.max(76, ctx.measureText(hBadgeStr).width + 12);
+      const badgeH = 19;
+      const bx = marbleScreen.x + 8;
+      const by = (marbleCenterY + rPx + groundY) / 2 - 9;
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      ctx.strokeStyle = '#0284c7';
+      ctx.lineWidth = 1;
+      roundRectPath(ctx, bx, by, badgeW, badgeH, 5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#0369a1';
+      ctx.fillText(hBadgeStr, bx + 6, by + 13);
+    }
+
+    if (!state.running && state.v0 > 0) {
+      const rad = (state.launchAngleDeg * Math.PI) / 180;
+      const arrowLen = 28 + state.v0 * 5;
+      const ex = marbleScreen.x + Math.cos(rad) * arrowLen;
+      const ey = marbleCenterY - Math.sin(rad) * arrowLen;
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(marbleScreen.x, marbleCenterY);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.arc(ex, ey, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // High-visibility Glass Marble
+    ctx.save();
+    ctx.translate(marbleScreen.x, marbleCenterY);
+
+    ctx.fillStyle = 'rgba(2, 132, 199, 0.15)';
+    ctx.beginPath();
+    ctx.arc(0, 0, rPx + 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.24)';
+    ctx.beginPath();
+    ctx.ellipse(3, rPx + 2, rPx * 0.85, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const glassGrad = ctx.createRadialGradient(-rPx * 0.35, -rPx * 0.35, 2, 0, 0, rPx);
+    glassGrad.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
+    glassGrad.addColorStop(0.32, 'rgba(125, 211, 252, 0.78)');
+    glassGrad.addColorStop(0.78, 'rgba(2, 132, 199, 0.84)');
+    glassGrad.addColorStop(1, 'rgba(12, 74, 110, 0.96)');
+
+    ctx.fillStyle = glassGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, rPx, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.rotate(state.spinAngle);
+    ctx.beginPath();
+    ctx.arc(0, 0, rPx - 2, 0, Math.PI * 2);
+    ctx.clip();
+
+    const ribbonGrad = ctx.createLinearGradient(-rPx, -rPx, rPx, rPx);
+    ribbonGrad.addColorStop(0, 'rgba(56, 189, 248, 0.3)');
+    ribbonGrad.addColorStop(0.5, 'rgba(250, 204, 21, 0.92)');
+    ribbonGrad.addColorStop(1, 'rgba(16, 185, 129, 0.75)');
+    ctx.fillStyle = ribbonGrad;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rPx * 0.92, rPx * 0.38, 0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.strokeStyle = '#0369a1';
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.arc(0, 0, rPx, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(0, 0, rPx - 1.5, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+    ctx.beginPath();
+    ctx.ellipse(-rPx * 0.35, -rPx * 0.38, rPx * 0.30, rPx * 0.17, -0.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+
+    const mBadgeStr = formatMassText(state.massKg, state.massUnit);
+    ctx.font = 'bold 11px Sarabun, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#0f172a';
+    ctx.fillText(`🔮 ลูกแก้ว (${mBadgeStr})`, marbleScreen.x, marbleCenterY - rPx - 8);
+    ctx.textAlign = 'left';
+
+    if (state.showEnergyOverlay) {
+      const tagX = Math.min(m.w - 158, Math.max(10, marbleScreen.x + rPx + 10));
+      const tagY = Math.max(18, marbleCenterY - 38);
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1;
+      roundRectPath(ctx, tagX, tagY, 148, 52, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      const pieX = tagX + 18;
+      const pieY = tagY + 26;
+      const pieR = 12;
+      const totalE = Math.max(1e-12, state.ep + state.ek + state.eth);
+      const epAng = (state.ep / totalE) * Math.PI * 2;
+      const ekAng = (state.ek / totalE) * Math.PI * 2;
+
+      let startA = -Math.PI / 2;
+      ctx.fillStyle = '#2563eb';
+      ctx.beginPath();
+      ctx.moveTo(pieX, pieY);
+      ctx.arc(pieX, pieY, pieR, startA, startA + epAng);
+      ctx.closePath();
+      ctx.fill();
+      startA += epAng;
+
+      ctx.fillStyle = '#16a34a';
+      ctx.beginPath();
+      ctx.moveTo(pieX, pieY);
+      ctx.arc(pieX, pieY, pieR, startA, startA + ekAng);
+      ctx.closePath();
+      ctx.fill();
+      startA += ekAng;
+
+      ctx.fillStyle = '#ea580c';
+      ctx.beginPath();
+      ctx.moveTo(pieX, pieY);
+      ctx.arc(pieX, pieY, pieR, startA, Math.PI * 1.5);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.font = 'bold 11px Sarabun, sans-serif';
+      ctx.fillStyle = '#1e40af';
+      ctx.fillText(`Ep: ${formatEnergyShort(state.ep)} J`, tagX + 36, tagY + 17);
+      ctx.fillStyle = '#15803d';
+      ctx.fillText(`Ek: ${formatEnergyShort(state.ek)} J`, tagX + 36, tagY + 32);
+      ctx.fillStyle = '#6d28d9';
+      ctx.fillText(`Em: ${formatEnergyShort(state.em)} J`, tagX + 36, tagY + 46);
+    }
+
+    ctx.restore();
+  }
+
+  function renderSpeedometer() {
+    const speed = Math.sqrt(state.vx * state.vx + state.vy * state.vy);
+    const maxSpeed = Math.max(8.0, Math.sqrt(2 * state.g * state.worldH));
+    const ratio = Math.min(1, speed / maxSpeed);
+
+    speedoCtx.clearRect(0, 0, speedoCanvas.width, speedoCanvas.height);
+    const cx = 59, cy = 56, r = 42;
+
+    speedoCtx.lineWidth = 8;
+    speedoCtx.strokeStyle = '#e2e8f0';
+    speedoCtx.beginPath();
+    speedoCtx.arc(cx, cy, r, Math.PI, 0, false);
+    speedoCtx.stroke();
+
+    speedoCtx.strokeStyle = '#0284c7';
+    speedoCtx.beginPath();
+    speedoCtx.arc(cx, cy, r, Math.PI, Math.PI + ratio * Math.PI, false);
+    speedoCtx.stroke();
+
+    const ang = Math.PI + ratio * Math.PI;
+    speedoCtx.strokeStyle = '#dc2626';
+    speedoCtx.lineWidth = 2.5;
+    speedoCtx.beginPath();
+    speedoCtx.moveTo(cx, cy);
+    speedoCtx.lineTo(cx + Math.cos(ang) * (r - 6), cy + Math.sin(ang) * (r - 6));
+    speedoCtx.stroke();
+
+    speedoCtx.fillStyle = '#0f172a';
+    speedoCtx.font = 'bold 11px Sarabun, sans-serif';
+    speedoCtx.textAlign = 'center';
+    speedoCtx.fillText(`${speed.toFixed(2)} m/s`, cx, cy + 15);
+  }
+
+  function renderTimeGraph() {
+    const w = timeCanvas.width;
+    const h = timeCanvas.height;
+    timeCtx.clearRect(0, 0, w, h);
+
+    const padL = 56, padR = 16, padT = 16, padB = 26;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+
+    let maxE = Math.max(state.refEm * 1.15, state.em * 1.15, 1e-7);
+    state.history.forEach(pt => {
+      if (pt.em > maxE) maxE = pt.em * 1.1;
+      if (pt.ep > maxE) maxE = pt.ep * 1.1;
+      if (pt.ek > maxE) maxE = pt.ek * 1.1;
+    });
+
+    timeCtx.strokeStyle = '#cbd5e1';
+    timeCtx.lineWidth = 1;
+    timeCtx.font = '10px Sarabun, sans-serif';
+    timeCtx.fillStyle = '#475569';
+    timeCtx.textAlign = 'right';
+
+    for (let i = 0; i <= 4; i++) {
+      const y = padT + (plotH * i) / 4;
+      const val = maxE * (1 - i / 4);
+      timeCtx.beginPath();
+      timeCtx.moveTo(padL, y);
+      timeCtx.lineTo(w - padR, y);
+      timeCtx.stroke();
+      timeCtx.fillText(val < 0.01 ? val.toExponential(2) : val.toFixed(2), padL - 5, y + 3);
+    }
+
+    timeCtx.textAlign = 'left';
+    const legends = [
+      { label: 'Ep', color: '#2563eb' },
+      { label: 'Ek', color: '#16a34a' },
+      { label: 'Eth', color: '#ea580c' },
+      { label: 'Em รวม', color: '#7c3aed' }
+    ];
+    legends.forEach((lg, i) => {
+      const lx = padL + i * 74;
+      timeCtx.fillStyle = lg.color;
+      timeCtx.fillRect(lx, 4, 10, 4);
+      timeCtx.fillText(lg.label, lx + 14, 10);
+    });
+
+    if (state.history.length < 2) return;
+
+    const tMin = state.history[0].t;
+    const tMax = Math.max(tMin + 0.5, state.history[state.history.length - 1].t);
+
+    function drawSeries(key, color) {
+      timeCtx.strokeStyle = color;
+      timeCtx.lineWidth = 2.2;
+      timeCtx.beginPath();
+      state.history.forEach((pt, idx) => {
+        const x = padL + ((pt.t - tMin) / (tMax - tMin)) * plotW;
+        const y = padT + plotH - (Math.min(maxE, pt[key]) / maxE) * plotH;
+        if (idx === 0) timeCtx.moveTo(x, y);
+        else timeCtx.lineTo(x, y);
+      });
+      timeCtx.stroke();
+    }
+
+    drawSeries('em', '#7c3aed');
+    drawSeries('ep', '#2563eb');
+    drawSeries('ek', '#16a34a');
+    drawSeries('eth', '#ea580c');
+  }
+
+  function updateUIReadouts() {
+    const hCm = state.y * 100;
+    const mGrams = state.massKg * 1000;
+    const speed = Math.sqrt(state.vx * state.vx + state.vy * state.vy);
+
+    document.getElementById('hudM').textContent = state.massUnit === 'g'
+      ? `${formatMassText(state.massKg, 'g')} (${+state.massKg.toFixed(5)} kg)`
+      : `${formatMassText(state.massKg, 'kg')} (${formatMassText(state.massKg, 'g')})`;
+
+    document.getElementById('hudH').textContent = state.heightUnit === 'cm'
+      ? `${formatHeightText(state.y, 'cm')} (${+state.y.toFixed(3)} m)`
+      : `${formatHeightText(state.y, 'm')} (${formatHeightText(state.y, 'cm')})`;
+
+    document.getElementById('hudV').textContent = `${speed.toFixed(2)} m/s`;
+    document.getElementById('hudEp').textContent = formatEnergy(state.ep);
+    document.getElementById('hudEk').textContent = formatEnergy(state.ek);
+    document.getElementById('hudEm').textContent = formatEnergy(state.em);
+    document.getElementById('hudEth').textContent = formatEnergy(state.eth);
+
+    if (document.activeElement !== heightInput) {
+      heightInput.value = state.heightUnit === 'cm' ? +hCm.toFixed(2) : +state.y.toFixed(3);
+    }
+    heightSlider.value = heightToSlider(Math.max(MIN_HEIGHT_M, state.y));
+    heightEquiv.textContent = state.heightUnit === 'cm'
+      ? `= ${+state.y.toFixed(3)} m`
+      : `= ${formatHeightText(state.y, 'cm')}`;
+
+    const maxScale = Math.max(state.refEm, state.em + state.eth, 1e-7);
+    const pct = (v) => Math.max(2, Math.min(100, (v / maxScale) * 92));
+
+    document.getElementById('barEp').style.height = `${pct(state.ep)}%`;
+    document.getElementById('barEk').style.height = `${pct(state.ek)}%`;
+    document.getElementById('barEth').style.height = `${pct(state.eth)}%`;
+    document.getElementById('barEm').style.height = `${pct(state.em)}%`;
+
+    document.getElementById('barEpVal').textContent = formatEnergyShort(state.ep);
+    document.getElementById('barEkVal').textContent = formatEnergyShort(state.ek);
+    document.getElementById('barEthVal').textContent = formatEnergyShort(state.eth);
+    document.getElementById('barEmVal').textContent = formatEnergyShort(state.em);
+
+    renderDataTable();
+  }
+
+  function renderDataTable() {
+    const tbody = document.getElementById('dataTableBody');
+    const speed = Math.sqrt(state.vx * state.vx + state.vy * state.vy);
+    const massDisplay = formatMassText(state.massKg, state.massUnit);
+    const heightDisplay = formatHeightText(state.y, state.heightUnit);
+
+    let rowsHtml = `
+      <tr style="background:#eff6ff;font-weight:700;">
+        <td>ปัจจุบัน (Live)</td>
+        <td>${massDisplay}</td>
+        <td>${heightDisplay}</td>
+        <td>${speed.toFixed(2)}</td>
+        <td style="color:var(--ep)">${formatEnergyShort(state.ep)}</td>
+        <td style="color:var(--ek)">${formatEnergyShort(state.ek)}</td>
+        <td style="color:var(--eth)">${formatEnergyShort(state.eth)}</td>
+        <td style="color:var(--em)">${formatEnergyShort(state.em)}</td>
+      </tr>
+    `;
+
+    state.snapshots.forEach((snap, idx) => {
+      rowsHtml += `
+        <tr>
+          <td>จุดที่ ${idx + 1} (${snap.track})</td>
+          <td>${snap.massText}</td>
+          <td>${snap.heightText}</td>
+          <td>${snap.v.toFixed(2)}</td>
+          <td style="color:var(--ep)">${formatEnergyShort(snap.ep)}</td>
+          <td style="color:var(--ek)">${formatEnergyShort(snap.ek)}</td>
+          <td style="color:var(--eth)">${formatEnergyShort(snap.eth)}</td>
+          <td style="color:var(--em)">${formatEnergyShort(snap.em)}</td>
+        </tr>
+      `;
+    });
+
+    tbody.innerHTML = rowsHtml;
+  }
+
+  function getCanvasPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top
+    };
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    const pos = getCanvasPos(e);
+    const marbleScreen = worldToScreen(state.x, state.y);
+    const rPx = getMarbleVisualRadiusPx();
+    const marbleCenterY = marbleScreen.y - rPx + 4;
+
+    const distMarble = Math.hypot(pos.x - marbleScreen.x, pos.y - marbleCenterY);
+    if (distMarble <= rPx + 18) {
+      state.draggingMarble = true;
+      state.running = false;
+      state.vx = 0;
+      state.vy = 0;
+      canvas.classList.add('dragging');
+      canvas.setPointerCapture(e.pointerId);
+      updatePlayButtonLabel();
+      return;
+    }
+
+    if (state.trackType === 'CUSTOM') {
+      for (let i = 0; i < state.customCtrlNorm.length; i++) {
+        const cpScreen = worldToScreen(state.customCtrlNorm[i].nx * state.worldW, state.customCtrlNorm[i].ny * state.worldH);
+        if (Math.hypot(pos.x - cpScreen.x, pos.y - (cpScreen.y + 5)) <= 24) {
+          state.draggingCtrlIdx = i;
+          canvas.classList.add('dragging');
+          canvas.setPointerCapture(e.pointerId);
+          return;
+        }
+      }
+    }
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!state.draggingMarble && state.draggingCtrlIdx === -1) return;
+    e.preventDefault();
+    const pos = getCanvasPos(e);
+
+    if (state.draggingMarble) {
+      const rPx = getMarbleVisualRadiusPx();
+      const wPos = screenToWorld(pos.x, pos.y + rPx - 4);
+      state.x = wPos.x;
+      state.y = wPos.y;
+      state.vx = 0;
+      state.vy = 0;
+      updateEnergies(true);
+      updateUIReadouts();
+      renderSimulation();
+    } else if (state.draggingCtrlIdx !== -1) {
+      const wPos = screenToWorld(pos.x, pos.y - 5);
+      state.customCtrlNorm[state.draggingCtrlIdx] = {
+        nx: Math.max(0.05, Math.min(0.95, wPos.x / state.worldW)),
+        ny: Math.max(0.04, Math.min(0.94, wPos.y / state.worldH))
+      };
+      buildTrack();
+      renderSimulation();
+    }
+  });
+
+  function endDrag(e) {
+    if (state.draggingMarble) {
+      state.draggingMarble = false;
+      canvas.classList.remove('dragging');
+      applyInitialVelocity();
+      state.running = true;
+      updatePlayButtonLabel();
+    }
+    if (state.draggingCtrlIdx !== -1) {
+      state.draggingCtrlIdx = -1;
+      canvas.classList.remove('dragging');
+    }
+    if (e && e.pointerId !== undefined && canvas.hasPointerCapture(e.pointerId)) {
+      canvas.releasePointerCapture(e.pointerId);
+    }
+  }
+
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+
+  // --- Mass Control (0.1 g to 100 kg) ---
+  function syncMassDisplay(updateInputField = true) {
+    if (state.massUnit === 'g') {
+      const gVal = +(state.massKg * 1000).toFixed(4);
+      if (updateInputField) massInput.value = gVal;
+      massInput.min = '0.1';
+      massInput.max = '100000';
+      massEquiv.textContent = `= ${+state.massKg.toFixed(5)} kg`;
+      massUnitHint.textContent = 'หน่วยปัจจุบัน: กรัม (g)';
+    } else {
+      const kgVal = +(state.massKg).toFixed(5);
+      if (updateInputField) massInput.value = kgVal;
+      massInput.min = '0.0001';
+      massInput.max = '100';
+      massEquiv.textContent = `= ${formatMassText(state.massKg, 'g')}`;
+      massUnitHint.textContent = 'หน่วยปัจจุบัน: กิโลกรัม (kg)';
+    }
+    massSlider.value = massToSlider(state.massKg);
+  }
+
+  massInput.addEventListener('input', () => {
+    const val = parseFloat(massInput.value);
+    if (!Number.isFinite(val) || val <= 0) return;
+    const rawKg = state.massUnit === 'g' ? val / 1000 : val;
+    state.massKg = Math.max(MIN_MASS_KG, Math.min(MAX_MASS_KG, rawKg));
+    syncMassDisplay(false);
+    updateEnergies(true);
+    updateUIReadouts();
+    renderSimulation();
+  });
+
+  massInput.addEventListener('change', () => {
+    syncMassDisplay(true);
+    updateEnergies(true);
+    updateUIReadouts();
+    renderSimulation();
+  });
+
+  massSlider.addEventListener('input', () => {
+    state.massKg = sliderToMass(parseFloat(massSlider.value));
+    syncMassDisplay(true);
+    updateEnergies(true);
+    updateUIReadouts();
+    renderSimulation();
+  });
+
+  document.getElementById('massUnitSwitch').addEventListener('click', (e) => {
+    const btn = e.target.closest('.unit-btn');
+    if (!btn) return;
+    const newUnit = btn.dataset.unit;
+    if (newUnit === state.massUnit) return;
+    state.massUnit = newUnit;
+    document.querySelectorAll('#massUnitSwitch .unit-btn').forEach(b => b.classList.toggle('active', b.dataset.unit === newUnit));
+    syncMassDisplay(true);
+    updateUIReadouts();
+    renderSimulation();
+  });
+
+  document.querySelectorAll('[data-mass-g]').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const gVal = parseFloat(chip.dataset.massG);
+      state.massKg = Math.max(MIN_MASS_KG, Math.min(MAX_MASS_KG, gVal / 1000));
+      syncMassDisplay(true);
+      updateEnergies(true);
+      updateUIReadouts();
+      renderSimulation();
+    });
+  });
+
+  // --- Height Control (20 cm to 200 m) ---
+  function setMarbleHeightMeters(hMeters, updateInputField = true) {
+    const clamped = Math.max(MIN_HEIGHT_M, Math.min(MAX_HEIGHT_M, hMeters));
+    adjustWorldScaleForHeight(clamped, true);
+    state.y = clamped;
+    state.vx = 0;
+    state.vy = 0;
+    syncHeightUnitControls(updateInputField);
+    updateEnergies(true);
+    updateUIReadouts();
+    renderSimulation();
+  }
+
+  function syncHeightUnitControls(updateInputField = true) {
+    if (state.heightUnit === 'cm') {
+      heightInput.min = '20';
+      heightInput.max = '20000';
+      if (updateInputField) heightInput.value = +(state.y * 100).toFixed(2);
+      heightUnitHint.textContent = 'หน่วยปัจจุบัน: เซนติเมตร (cm)';
+    } else {
+      heightInput.min = '0.2';
+      heightInput.max = '200';
+      if (updateInputField) heightInput.value = +state.y.toFixed(3);
+      heightUnitHint.textContent = 'หน่วยปัจจุบัน: เมตร (m)';
+    }
+    heightSlider.value = heightToSlider(Math.max(MIN_HEIGHT_M, state.y));
+  }
+
+  heightInput.addEventListener('input', () => {
+    const val = parseFloat(heightInput.value);
+    if (!Number.isFinite(val) || val < 0) return;
+    const hMeters = state.heightUnit === 'cm' ? val / 100 : val;
+    if (hMeters >= MIN_HEIGHT_M && hMeters <= MAX_HEIGHT_M) {
+      setMarbleHeightMeters(hMeters, false);
+    }
+  });
+
+  heightInput.addEventListener('change', () => {
+    const val = parseFloat(heightInput.value);
+    const hMeters = Number.isFinite(val) ? (state.heightUnit === 'cm' ? val / 100 : val) : MIN_HEIGHT_M;
+    setMarbleHeightMeters(hMeters, true);
+  });
+
+  heightSlider.addEventListener('input', () => {
+    const hMeters = sliderToHeight(parseFloat(heightSlider.value));
+    setMarbleHeightMeters(hMeters, true);
+  });
+
+  document.getElementById('heightUnitSwitch').addEventListener('click', (e) => {
+    const btn = e.target.closest('.unit-btn');
+    if (!btn) return;
+    const newUnit = btn.dataset.unit;
+    if (newUnit === state.heightUnit) return;
+    state.heightUnit = newUnit;
+    document.querySelectorAll('#heightUnitSwitch .unit-btn').forEach(b => b.classList.toggle('active', b.dataset.unit === newUnit));
+    syncHeightUnitControls(true);
+    updateUIReadouts();
+    renderSimulation();
+  });
+
+  document.querySelectorAll('[data-height-m]').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const mVal = parseFloat(chip.dataset.heightM);
+      setMarbleHeightMeters(mVal, true);
+    });
+  });
+
+  // --- Other Physics Controls ---
+  v0Input.addEventListener('input', () => {
+    const v = Math.max(0, Math.min(50, parseFloat(v0Input.value) || 0));
+    state.v0 = v;
+    v0Slider.value = Math.min(20, v);
+    v0Label.textContent = `${v.toFixed(2)} m/s`;
+    if (!state.running) applyInitialVelocity();
+    updateUIReadouts();
+    renderSimulation();
+  });
+
+  v0Slider.addEventListener('input', () => {
+    const v = parseFloat(v0Slider.value);
+    state.v0 = v;
+    v0Input.value = v;
+    v0Label.textContent = `${v.toFixed(2)} m/s`;
+    if (!state.running) applyInitialVelocity();
+    updateUIReadouts();
+    renderSimulation();
+  });
+
+  angleInput.addEventListener('input', () => {
+    const a = Math.max(-90, Math.min(90, parseFloat(angleInput.value) || 0));
+    state.launchAngleDeg = a;
+    angleSlider.value = a;
+    angleLabel.textContent = `${a}°`;
+    if (!state.running) applyInitialVelocity();
+    renderSimulation();
+  });
+
+  angleSlider.addEventListener('input', () => {
+    const a = parseFloat(angleSlider.value);
+    state.launchAngleDeg = a;
+    angleInput.value = a;
+    angleLabel.textContent = `${a}°`;
+    if (!state.running) applyInitialVelocity();
+    renderSimulation();
+  });
+
+  gInput.addEventListener('input', () => {
+    const g = Math.max(0.1, Math.min(40, parseFloat(gInput.value) || 9.8));
+    state.g = g;
+    gLabel.textContent = `${g.toFixed(2)} m/s²`;
+    updateEnergies(true);
+    updateUIReadouts();
+  });
+
+  document.querySelectorAll('[data-g]').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const g = parseFloat(chip.dataset.g);
+      state.g = g;
+      gInput.value = g;
+      gLabel.textContent = `${g.toFixed(2)} m/s²`;
+      updateEnergies(true);
+      updateUIReadouts();
+    });
+  });
+
+  frictionSlider.addEventListener('input', () => {
+    state.mu = parseFloat(frictionSlider.value);
+    frictionLabel.textContent = state.mu === 0 ? '0.00 (ไม่มีแรงเสียดทาน)' : state.mu.toFixed(2);
+    renderSimulation();
+  });
+
+  airSlider.addEventListener('input', () => {
+    state.airDrag = parseFloat(airSlider.value);
+    airLabel.textContent = state.airDrag.toFixed(2);
+  });
+
+  document.getElementById('trackSelector').addEventListener('click', (e) => {
+    const btn = e.target.closest('.track-btn');
+    if (!btn) return;
+    state.trackType = btn.dataset.track;
+    document.querySelectorAll('.track-btn').forEach(b => b.classList.toggle('active', b === btn));
+    buildTrack();
+
+    if (!state.running && state.trackType !== 'FREE' && state.trackPoints.length > 1) {
+      const startPt = state.trackType === 'I'
+        ? { x: state.worldW * 0.25, y: state.worldH * 0.06 }
+        : state.trackPoints[Math.min(12, state.trackPoints.length - 1)];
+      state.x = startPt.x;
+      state.y = startPt.y;
+      state.vx = 0;
+      state.vy = 0;
+      syncHeightUnitControls(true);
+      applyInitialVelocity();
+      updateUIReadouts();
+    }
+    renderSimulation();
+  });
+
+  function updatePlayButtonLabel() {
+    document.getElementById('btnPlayPause').textContent = state.running ? '⏸ หยุดชั่วคราว' : '▶ เริ่ม / ปล่อยลูกแก้ว';
+  }
+
+  document.getElementById('btnPlayPause').addEventListener('click', () => {
+    if (!state.running && state.simTime === 0) {
+      applyInitialVelocity();
+    }
+    state.running = !state.running;
+    updatePlayButtonLabel();
+  });
+
+  document.getElementById('btnStep').addEventListener('click', () => {
+    state.running = false;
+    updatePlayButtonLabel();
+    stepPhysics(1 / 60);
+    updateUIReadouts();
+    renderSimulation();
+    renderSpeedometer();
+    renderTimeGraph();
+  });
+
+  document.getElementById('btnReset').addEventListener('click', () => {
+    state.running = false;
+    state.simTime = 0;
+    state.worldH = 2.0;
+    state.worldW = 3.2;
+    state.x = 0.85;
+    state.y = 0.20;
+    state.spinAngle = 0;
+    state.history = [];
+    buildTrack();
+    syncHeightUnitControls(true);
+    applyInitialVelocity();
+    updatePlayButtonLabel();
+    updateUIReadouts();
+    renderSimulation();
+    renderSpeedometer();
+    renderTimeGraph();
+  });
+
+  document.getElementById('btnSnapshot').addEventListener('click', () => {
+    const speed = Math.sqrt(state.vx * state.vx + state.vy * state.vy);
+    state.snapshots.unshift({
+      track: state.trackType,
+      massText: formatMassText(state.massKg, state.massUnit),
+      heightText: formatHeightText(state.y, state.heightUnit),
+      v: speed,
+      ep: state.ep,
+      ek: state.ek,
+      eth: state.eth,
+      em: state.em
+    });
+    renderDataTable();
+  });
+
+  document.getElementById('btnClearTable').addEventListener('click', () => {
+    state.snapshots = [];
+    renderDataTable();
+  });
+
+  document.getElementById('btnSlow').addEventListener('click', (e) => {
+    state.slowMotion = !state.slowMotion;
+    e.currentTarget.classList.toggle('active', state.slowMotion);
+  });
+
+  document.getElementById('btnGrid').addEventListener('click', (e) => {
+    state.showGrid = !state.showGrid;
+    e.currentTarget.classList.toggle('active', state.showGrid);
+    renderSimulation();
+  });
+
+  document.getElementById('btnEnergyOverlay').addEventListener('click', (e) => {
+    state.showEnergyOverlay = !state.showEnergyOverlay;
+    e.currentTarget.classList.toggle('active', state.showEnergyOverlay);
+    document.getElementById('hudEnergyBox').style.display = state.showEnergyOverlay ? 'block' : 'none';
+    renderSimulation();
+  });
+
+  document.getElementById('btnSpeedoToggle').addEventListener('click', (e) => {
+    state.showSpeedometer = !state.showSpeedometer;
+    e.currentTarget.classList.toggle('active', state.showSpeedometer);
+    document.getElementById('hudSpeedoBox').style.display = state.showSpeedometer ? 'block' : 'none';
+  });
+
+  window.addEventListener('resize', () => {
+    renderSimulation();
+  });
+
+  let lastTimestamp = performance.now();
+  function loop(now) {
+    try {
+      const rawDt = Math.min(0.05, (now - lastTimestamp) / 1000);
+      lastTimestamp = now;
+
+      if (state.running && !state.draggingMarble) {
+        const dt = state.slowMotion ? rawDt * 0.25 : rawDt;
+        stepPhysics(dt);
+        updateUIReadouts();
+        renderTimeGraph();
+      }
+
+      renderSimulation();
+      renderSpeedometer();
+    } catch (err) {
+      console.error('Simulation frame error:', err);
+    }
+    requestAnimationFrame(loop);
+  }
+
+  buildTrack();
+  syncMassDisplay(true);
+  syncHeightUnitControls(true);
+  applyInitialVelocity();
+  updateUIReadouts();
+  renderSimulation();
+  renderSpeedometer();
+  renderTimeGraph();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
